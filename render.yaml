@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: webfactory-studio
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OPENROUTER_MODEL
+        value: anthropic/claude-opus-5.5
+      - key: OPENROUTER_API_KEY
+        sync: false

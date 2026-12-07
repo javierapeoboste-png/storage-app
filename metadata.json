@@ -1,0 +1,6 @@
+{
+  "name": "WebFactory — Chile Web Design",
+  "description": "Constructor visual profesional de sitios web SaaS de Chile Web Design con biblioteca de plantillas, editor de bloques y código, panel administrador y exportación ZIP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

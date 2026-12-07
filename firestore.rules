@@ -1,0 +1,398 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'javierapeoboste@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'theme', 'autosaveSeconds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'theme', 'autosaveSeconds', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000))
+        && data.theme is string && (data.theme == 'light' || data.theme == 'dark')
+        && data.autosaveSeconds is number && data.autosaveSeconds >= 2 && data.autosaveSeconds <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == adminId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'description', 'templateId', 'sourceType', 'activePageId', 'pagesCount', 'customHtml', 'customCss', 'customJs', 'zipAssets', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'description', 'templateId', 'sourceType', 'activePageId', 'pagesCount', 'customHtml', 'customCss', 'customJs', 'zipAssets', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == projectId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.templateId is string && data.templateId.size() <= 128
+        && data.sourceType is string && (data.sourceType == 'blocks' || data.sourceType == 'zip')
+        && isValidId(data.activePageId)
+        && data.pagesCount is number && data.pagesCount >= 1 && data.pagesCount <= 50
+        && data.customHtml is string && data.customHtml.size() <= 300000
+        && data.customCss is string && data.customCss.size() <= 150000
+        && data.customJs is string && data.customJs.size() <= 150000
+        && data.zipAssets is list && data.zipAssets.size() <= 50
+        && (data.zipAssets.size() == 0 || data.zipAssets[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectPage(data, projectId, pageId) {
+      return data.keys().hasAll(['id', 'projectId', 'ownerId', 'name', 'slug', 'isHome', 'order', 'blocks', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'projectId', 'ownerId', 'name', 'slug', 'isHome', 'order', 'blocks', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == pageId
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.isHome is bool
+        && data.order is number && data.order >= 0 && data.order <= 100
+        && data.blocks is list && data.blocks.size() <= 80
+        && (data.blocks.size() == 0 || data.blocks[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProjectVersion(data, projectId, versionId) {
+      return data.keys().hasAll(['id', 'projectId', 'ownerId', 'label', 'pagesSnapshot', 'customHtml', 'customCss', 'customJs', 'createdAt'])
+        && data.keys().hasOnly(['id', 'projectId', 'ownerId', 'label', 'pagesSnapshot', 'customHtml', 'customCss', 'customJs', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == versionId
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.ownerId)
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.pagesSnapshot is list && data.pagesSnapshot.size() >= 1 && data.pagesSnapshot.size() <= 50
+        && data.pagesSnapshot[0] is map
+        && data.customHtml is string && data.customHtml.size() <= 300000
+        && data.customCss is string && data.customCss.size() <= 150000
+        && data.customJs is string && data.customJs.size() <= 150000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProjectAsset(data, assetId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'mimeType', 'sizeBytes', 'url', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'mimeType', 'sizeBytes', 'url', 'createdAt'])
+        && isValidId(data.id)
+        && data.id == assetId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 10485760
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 450000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProjectHtmlChunk(data, projectId, chunkId) {
+      return data.keys().hasAll(['id', 'projectId', 'ownerId', 'index', 'total', 'data', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'projectId', 'ownerId', 'index', 'total', 'data', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == chunkId
+        && isValidId(data.projectId)
+        && data.projectId == projectId
+        && isValidId(data.ownerId)
+        && data.index is number && data.index >= 0 && data.index < 30
+        && data.total is number && data.total >= 1 && data.total <= 30
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 270000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTemplate(data, templateId) {
+      return data.keys().hasAll(['id', 'authorId', 'name', 'description', 'category', 'coverUrl', 'published', 'featured', 'sourceType', 'htmlContent', 'cssContent', 'jsContent', 'pages', 'zipAssets', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'authorId', 'name', 'description', 'category', 'coverUrl', 'published', 'featured', 'sourceType', 'htmlContent', 'cssContent', 'jsContent', 'pages', 'zipAssets', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == templateId
+        && isValidId(data.authorId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 600
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.coverUrl is string && data.coverUrl.size() <= 450000
+        && data.published is bool
+        && data.featured is bool
+        && data.sourceType is string && (data.sourceType == 'blocks' || data.sourceType == 'zip')
+        && data.htmlContent is string && data.htmlContent.size() <= 300000
+        && data.cssContent is string && data.cssContent.size() <= 200000
+        && data.jsContent is string && data.jsContent.size() <= 200000
+        && data.pages is list && data.pages.size() <= 30
+        && (data.pages.size() == 0 || data.pages[0] is map)
+        && data.zipAssets is list && data.zipAssets.size() <= 50
+        && (data.zipAssets.size() == 0 || data.zipAssets[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidComponent(data, componentId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'category', 'description', 'published', 'blockData', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'category', 'description', 'published', 'blockData', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == componentId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.description is string && data.description.size() <= 300
+        && data.published is bool
+        && data.blockData is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII Isolation: owner or admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'theme', 'autosaveSeconds', 'updatedAt'])
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // User Assets
+      match /assets/{assetId} {
+        allow get: if isValidId(userId) && isValidId(assetId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isVerified() && isValidId(userId) && isValidId(assetId) && isOwner(userId)
+          && isValidProjectAsset(incoming(), assetId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(userId) && isValidId(assetId) && (isOwner(userId) || isAdmin());
+      }
+
+      // User Personal Reusable Components
+      match /components/{componentId} {
+        allow get: if isValidId(userId) && isValidId(componentId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isVerified() && isValidId(userId) && isValidId(componentId) && isOwner(userId)
+          && isValidComponent(incoming(), componentId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified() && isValidId(userId) && isValidId(componentId) && (isOwner(userId) || isAdmin())
+          && isValidComponent(incoming(), componentId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'published', 'blockData', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(userId) && isValidId(componentId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // 2. Admins (Strict RBAC)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin()
+        && isValidAdminGrant(incoming(), adminId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // 3. Projects & Master-Gated Subcollections
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(projectId)
+        && isValidProject(incoming(), projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'activePageId', 'pagesCount', 'customHtml', 'customCss', 'customJs', 'zipAssets', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerified() && isValidId(projectId) && (existing().ownerId == request.auth.uid || isAdmin());
+
+      // Pages subcollection (Master Gate via parent project get())
+      match /pages/{pageId} {
+        allow get: if isValidId(projectId) && isValidId(pageId) && isSignedIn() && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(projectId) && isSignedIn() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isVerified() && isValidId(projectId) && isValidId(pageId)
+          && isValidProjectPage(incoming(), projectId, pageId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if isVerified() && isValidId(projectId) && isValidId(pageId)
+          && isValidProjectPage(incoming(), projectId, pageId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'isHome', 'order', 'blocks', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(pageId) && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+      }
+
+      // Versions subcollection (Master Gate via parent project get())
+      match /versions/{versionId} {
+        allow get: if isValidId(projectId) && isValidId(versionId) && isSignedIn() && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(projectId) && isSignedIn() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isVerified() && isValidId(projectId) && isValidId(versionId)
+          && isValidProjectVersion(incoming(), projectId, versionId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(versionId) && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+      }
+
+      // HTML Chunks subcollection (Master Gate via parent project get())
+      match /htmlChunks/{chunkId} {
+        allow get: if isValidId(projectId) && isValidId(chunkId) && isSignedIn() && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(projectId) && isSignedIn() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isVerified() && isValidId(projectId) && isValidId(chunkId)
+          && isValidProjectHtmlChunk(incoming(), projectId, chunkId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time
+          && get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid;
+        allow update: if isVerified() && isValidId(projectId) && isValidId(chunkId)
+          && isValidProjectHtmlChunk(incoming(), projectId, chunkId)
+          && incoming().id == existing().id
+          && incoming().projectId == existing().projectId
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['index', 'total', 'data', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerified() && isValidId(projectId) && isValidId(chunkId) && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    // 4. Templates (Admin Managed; Published Templates Publicly Readable Without PII)
+    match /templates/{templateId} {
+      allow get: if isValidId(templateId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(templateId) && isAdmin()
+        && isValidTemplate(incoming(), templateId)
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId) && isAdmin()
+        && isValidTemplate(incoming(), templateId)
+        && incoming().id == existing().id
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'coverUrl', 'published', 'featured', 'sourceType', 'htmlContent', 'cssContent', 'jsContent', 'pages', 'zipAssets', 'updatedAt']);
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    // 5. Global Reusable Components (Admin Managed; Published Components Readable)
+    match /components/{componentId} {
+      allow get: if isValidId(componentId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(componentId) && isAdmin()
+        && isValidComponent(incoming(), componentId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(componentId) && isAdmin()
+        && isValidComponent(incoming(), componentId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'published', 'blockData', 'updatedAt']);
+      allow delete: if isValidId(componentId) && isAdmin();
+    }
+  }
+}

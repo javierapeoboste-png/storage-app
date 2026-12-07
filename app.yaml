@@ -1,0 +1,10 @@
+kind: wasmer.io/App.v0
+name: webfactorycwd
+owner: javierapeoboste
+package: .
+debug: true
+env:
+  NODE_ENV: "production"
+  HOST: "0.0.0.0"
+  OPENROUTER_MODEL: "anthropic/claude-opus-5.5"
+# Configura tu variable secreta OPENROUTER_API_KEY en Wasmer Dashboard -> App -> Settings -> Secrets / Environment Variables

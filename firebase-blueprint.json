@@ -1,0 +1,201 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "autosaveSeconds": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "theme", "autosaveSeconds", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Authorized administrator role record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Website project created in WebFactory.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "templateId": { "type": "string", "maxLength": 128 },
+        "sourceType": { "type": "string", "enum": ["blocks", "zip"] },
+        "activePageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pagesCount": { "type": "number" },
+        "customHtml": { "type": "string", "maxLength": 300000 },
+        "customCss": { "type": "string", "maxLength": 150000 },
+        "customJs": { "type": "string", "maxLength": 150000 },
+        "zipAssets": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "description", "templateId", "sourceType", "activePageId", "pagesCount", "customHtml", "customCss", "customJs", "zipAssets", "createdAt", "updatedAt"]
+    },
+    "ProjectPage": {
+      "title": "ProjectPage",
+      "description": "Individual page belonging to a website project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "isHome": { "type": "boolean" },
+        "order": { "type": "number" },
+        "blocks": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "name", "slug", "isHome", "order", "blocks", "updatedAt"]
+    },
+    "ProjectVersion": {
+      "title": "ProjectVersion",
+      "description": "Historical snapshot of a project for version recovery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "pagesSnapshot": { "type": "array" },
+        "customHtml": { "type": "string", "maxLength": 300000 },
+        "customCss": { "type": "string", "maxLength": 150000 },
+        "customJs": { "type": "string", "maxLength": 150000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "label", "pagesSnapshot", "customHtml", "customCss", "customJs", "createdAt"]
+    },
+    "ProjectAsset": {
+      "title": "ProjectAsset",
+      "description": "Media asset uploaded for a project or workspace.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sizeBytes": { "type": "number" },
+        "url": { "type": "string", "minLength": 1, "maxLength": 450000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "mimeType", "sizeBytes", "url", "createdAt"]
+    },
+    "ProjectHtmlChunk": {
+      "title": "ProjectHtmlChunk",
+      "description": "Chunked HTML payload stored directly in Firestore for single-file websites larger than 290KB.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "index": { "type": "number" },
+        "total": { "type": "number" },
+        "data": { "type": "string", "minLength": 1, "maxLength": 270000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "ownerId", "index", "total", "data", "updatedAt"]
+    },
+    "Template": {
+      "title": "Template",
+      "description": "Admin-managed website template (ZIP imported or builder structured).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "coverUrl": { "type": "string", "maxLength": 450000 },
+        "published": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "sourceType": { "type": "string", "enum": ["blocks", "zip"] },
+        "htmlContent": { "type": "string", "maxLength": 300000 },
+        "cssContent": { "type": "string", "maxLength": 200000 },
+        "jsContent": { "type": "string", "maxLength": 200000 },
+        "pages": { "type": "array" },
+        "zipAssets": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "authorId", "name", "description", "category", "coverUrl", "published", "featured", "sourceType", "htmlContent", "cssContent", "jsContent", "pages", "zipAssets", "createdAt", "updatedAt"]
+    },
+    "ReusableComponent": {
+      "title": "ReusableComponent",
+      "description": "Reusable UI block component available in the visual builder.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 300 },
+        "published": { "type": "boolean" },
+        "blockData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "category", "description", "published", "blockData", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and workspace settings."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/ProjectAsset" },
+      "description": "User media assets library."
+    },
+    "/users/{userId}/components/{componentId}": {
+      "schema": { "$ref": "#/entities/ReusableComponent" },
+      "description": "User personal reusable components."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Admin role grants."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Website projects owned by authenticated users."
+    },
+    "/projects/{projectId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/ProjectPage" },
+      "description": "Pages inside a project."
+    },
+    "/projects/{projectId}/versions/{versionId}": {
+      "schema": { "$ref": "#/entities/ProjectVersion" },
+      "description": "Version history snapshots for a project."
+    },
+    "/projects/{projectId}/htmlChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/ProjectHtmlChunk" },
+      "description": "Chunked single-file HTML stored in Firestore."
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/Template" },
+      "description": "Templates managed by admins and published to the library."
+    },
+    "/components/{componentId}": {
+      "schema": { "$ref": "#/entities/ReusableComponent" },
+      "description": "Global reusable components managed by admins."
+    }
+  }
+}
